@@ -1,4 +1,30 @@
 # Protocolo HTTP — integrar en cualquier lenguaje (sin cliente)
+<!-- índice (bin/indice-md; renovar tras editar) -->
+> 40 mil caracteres: NO leerlo entero. `Read` con offset/limit según este índice (si no cuadra: `rg -n "^##" docs/protocolo-http.md`).
+- L35–45 Audiencia
+- L46–57 Transporte
+- L58–86 Contrato general
+- L87–103 Paso 1 — Autenticación
+  - L104–148 Opción A — token de cuenta de servicio (recomendada)
+  - L149–191 Opción B — login con usuario y clave (JWT)
+- L192–249 Paso 2 — Enviar un comprobante
+- L250–301 Forma del payload JSON
+  - L302–352 Ejemplo completo — tipo 31 (Factura Crédito Fiscal)
+  - L353–383 Diferencias por tipo
+  - L384–521 Tipo 41 — Compras a quien no te da comprobante
+  - L522–776 Multimoneda — facturar en dólares (u otra divisa)
+  - L777–873 Impuestos adicionales — CDT, ISC de telecomunicaciones, seguros, alcohol, cigarrillos
+- L874–907 Paso 3 — Consultar estado
+- L908–930 Paso 4 — e-CF que te mandan tus suplidores
+  - L931–952 Conformidad: automática o manual
+  - L953–999 Listar lo recibido
+  - L1000–1024 Aprobar o rechazar
+  - L1025–1034 Errores propios de este flujo
+- L1035–1051 Manejo de errores
+- L1052–1080 Ejemplo end-to-end (curl)
+- L1081–1110 Checklist de integración
+<!-- /índice -->
+
 
 > Guía de referencia para escribir tu propia integración e-CF **desde cero**,
 > en un lenguaje para el que Chalona todavía no publica un cliente
@@ -747,6 +773,93 @@ Recórrelo completo antes de corregir.
 Aplica igual a los tipos **46 (Exportación)** y **47 (Pagos al Exterior)**, que
 son los que más se facturan en divisa. En 46 las líneas van con
 `IndicadorFacturacion: "3"` (ITBIS 0%), así que acuérdate del punto 3.
+
+### Impuestos adicionales — CDT, ISC de telecomunicaciones, seguros, alcohol, cigarrillos
+
+Los impuestos distintos del ITBIS de la **Tabla I de la DGII** (códigos `001`–`039`)
+van desglosados por código. Aplica a los tipos **31, 32, 33, 34, 44 y 45** (en 44
+solo `001`–`005`); 41, 43, 46 y 47 no los admiten. Habilitado en sf el 2026-11-23.
+
+| Código | Impuesto | Tasa | Monto en |
+|---|---|---|---|
+| `001` | Propina legal | 10 | `OtrosImpuestosAdicionales` |
+| `002` | CDT (Contribución al Desarrollo de las Telecomunicaciones) | 2 | `OtrosImpuestosAdicionales` |
+| `003` | ISC seguros | 16 | `OtrosImpuestosAdicionales` |
+| `004` | ISC servicios de telecomunicaciones | 10 | `OtrosImpuestosAdicionales` |
+| `005` | Primera placa | 17 | `OtrosImpuestosAdicionales` |
+| `006`–`018` | ISC específico de alcoholes | RD$ por litro de alcohol absoluto (cambia por resolución de la DGII; oct–dic 2026: 768.65) | `MontoImpuestoSelectivoConsumoEspecifico` |
+| `019`–`022` | ISC específico de cigarrillos | RD$ por cajetilla (oct–dic 2026: 65.02 la de 20, 32.51 la de 10) | `MontoImpuestoSelectivoConsumoEspecifico` |
+| `023`–`035` | ISC ad valorem de alcoholes | 10 | `MontoImpuestoSelectivoConsumoAdvalorem` |
+| `036`–`039` | ISC ad valorem de cigarrillos | 20 | `MontoImpuestoSelectivoConsumoAdvalorem` |
+
+La tasa va **en por ciento, como el ITBIS** (`2`, no `0.02`). La del ISC específico
+la valida la DGII contra la vigente a la fecha de emisión (si no, rechazo `11064`).
+
+**Qué se manda** (además de lo de siempre):
+
+- En cada línea a la que aplica, `TablaImpuestoAdicional` con sus códigos (hasta dos:
+  p. ej. `002` y `004`, o el específico y el ad valorem): `[{"TipoImpuesto":"002"},{"TipoImpuesto":"004"}]`
+  o simplemente `["002","004"]`.
+- En `Encabezado.Totales`, `MontoImpuestoAdicional` (la suma) y `ImpuestosAdicionales`:
+  un renglón por código con `TipoImpuesto`, `TasaImpuestoAdicional` y su monto.
+- `MontoTotal` = gravado + exento + ITBIS + `MontoImpuestoAdicional`.
+
+Ejemplo — telecomunicaciones (tipo 31), 2,000 + 800 gravados al 18 % con CDT 2 % e ISC 10 %:
+
+```json
+"Totales": {
+  "MontoGravadoTotal": 2800.00, "MontoGravadoI1": 2800.00, "ITBIS1": 18,
+  "TotalITBIS": 504.00, "TotalITBIS1": 504.00,
+  "MontoImpuestoAdicional": 336.00,
+  "ImpuestosAdicionales": [
+    {"TipoImpuesto": "002", "TasaImpuestoAdicional": 2,  "OtrosImpuestosAdicionales": 56.00},
+    {"TipoImpuesto": "004", "TasaImpuestoAdicional": 10, "OtrosImpuestosAdicionales": 280.00}
+  ],
+  "MontoTotal": 3640.00
+},
+…
+"DetallesItems": [
+  {"NumeroLinea": 1, "IndicadorFacturacion": 1, "NombreItem": "Internet residencial 50 Mbps",
+   "IndicadorBienoServicio": 2, "CantidadItem": 1, "PrecioUnitarioItem": 2000.00, "MontoItem": 2000.00,
+   "TablaImpuestoAdicional": ["002", "004"]},
+  {"NumeroLinea": 2, "IndicadorFacturacion": 1, "NombreItem": "Telefonía fija",
+   "IndicadorBienoServicio": 2, "CantidadItem": 1, "PrecioUnitarioItem": 800.00, "MontoItem": 800.00,
+   "TablaImpuestoAdicional": ["002", "004"]}
+]
+```
+
+Cómo se calcula (informe técnico DGII §15), y lo que el servidor verifica antes de enviar:
+
+- `001`–`005`: suma de `MontoItem` de las líneas con el código × tasa. Con
+  `IndicadorMontoGravado: 1` (precios con ITBIS) la línea se divide antes entre 1.18.
+  Un descuento o recargo global se reparte en proporción a `MontoItem`. Con un descuento de la
+  **Norma 10-07** (`DescuentosORecargos[].IndicadorNorma1007: 1`, que exige `IndicadorMontoGravado: 1`),
+  para `002`/`004` se divide entre (1 + 0.18 + 0.02 + 0.10) y ese descuento no se rebaja.
+  Estos impuestos **no** entran en la base del ITBIS.
+- ISC (`006`–`039`): **sí** entra en la base del ITBIS: `TotalITBIS1` = (`MontoGravadoI1` + ISC) × 18 %.
+  La línea lleva además los datos con que la DGII lo recalcula:
+  `CantidadReferencia` (unidades del empaque), `UnidadReferencia`, `TablaSubcantidad`
+  (`[{"Subcantidad": 0.70, "CodigoSubcantidad": "24"}]`: litros por unidad en alcoholes,
+  cigarrillos por cajetilla en cigarrillos; obligatoria, si no la DGII rechaza `2150`),
+  `GradosAlcohol` (alcoholes `006`–`018`) y `PrecioUnitarioReferencia` (el PVP, para el ad valorem).
+  Con ad valorem la línea lleva también su código específico. Unidad `18` (granel): sin específico.
+  - Específico alcohol = tasa × `GradosAlcohol`/100 × `CantidadReferencia` × `Subcantidad` × `CantidadItem`.
+  - Específico cigarrillos = `CantidadItem` × `CantidadReferencia` × tasa.
+  - Ad valorem = ((PVP ÷ 1.18) − específico por unidad) ÷ (1 + tasa ad valorem) × tasa × `CantidadItem` × `CantidadReferencia`.
+- En otra moneda: `OtraMoneda.MontoImpuestoAdicionalOtraMoneda` y
+  `OtraMoneda.ImpuestosAdicionalesOtraMoneda` con las mismas etiquetas y el sufijo `OtraMoneda`
+  (`TipoImpuestoOtraMoneda`, `TasaImpuestoAdicionalOtraMoneda`, `OtrosImpuestosAdicionalesOtraMoneda`…),
+  cada monto = el de pesos ÷ `TipoCambio`. Se exige si hay `OtraMoneda`.
+- En la factura de consumo menor de RD$250,000 (RFCE) el desglose viaja sin la tasa; no hay que hacer nada distinto.
+
+Quien hoy manda solo `MontoImpuestoAdicional` (la propina, sin tabla) sigue igual: el XML
+no cambia. Los errores salen con su ruta, p. ej.
+`Encabezado.Totales.ImpuestosAdicionales[0].TasaImpuestoAdicional` («La tasa del código 002 (CDT)
+es 2 (en por ciento, como el ITBIS 18)»).
+
+Probado en testecf con la DGII (2026-11-23, todos **Aceptado**): 31 y 34 de telecomunicaciones,
+32 menor (RFCE) y mayor de RD$250,000, 31 en USD con su tabla en otra moneda, 31 de ron
+(`014` + `031`) y 31 de cigarrillos (`019` + `036`).
 
 ---
 
