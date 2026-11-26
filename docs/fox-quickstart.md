@@ -89,7 +89,17 @@ loResp = chalonaSincronizaEstados()
 
 * Descargar documentos por rango de fechas
 loResp = chalonaDescargaDocumentosEcf("2026-01-01", "2026-01-31")
+
+* PDF (representación impresa) de un comprobante ya Aceptado o Aceptado Condicional
+loResp = chalonaConsultaApi("ecf_documento_pdf", '{"encf":"E310000000123"}')
+IF loResp.ok
+  STRTOFILE(STRCONV(loResp.data.pdf_b64, 14), "C:\facturas\" + loResp.data.nombre)
+ENDIF
 ```
+
+`ecf_documento_pdf` acepta `encf` o `control`; si el comprobante todavía no
+está aceptado responde `err.ecf_documento_pdf.no_aceptado`. Detalle en
+[protocolo-http.md — Bajar el PDF](protocolo-http.md#bajar-el-pdf-representación-impresa).
 
 Eso es todo. El loader detecta versiones nuevas del motor automáticamente
 en cada llamada.

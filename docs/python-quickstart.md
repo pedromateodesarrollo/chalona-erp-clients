@@ -112,6 +112,8 @@ except EcfApiError as e:
 | `descarga_xmls(desde, hasta, tipos?)` | ZIP con XMLs firmados del rango. |
 | `clear_token()` | Limpia token (forzar re-login). |
 
+> **PDF de un comprobante aceptado:** el cliente no trae método propio; con el mismo token llamá `POST ecf_documento_pdf` con `{"encf": "E31…"}` (o `control`) y decodificá `data.pdf_b64`. Ver [protocolo-http.md — Bajar el PDF](protocolo-http.md#bajar-el-pdf-representación-impresa).
+
 ## Manejo de errores
 
 ```python

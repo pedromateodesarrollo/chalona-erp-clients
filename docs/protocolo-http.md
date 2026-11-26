@@ -903,6 +903,44 @@ Respuesta:
 }
 ```
 
+### Bajar el PDF (representación impresa)
+
+Cuando el comprobante ya está `Aceptado` o `Aceptado Condicional`, podés bajar
+su PDF —el mismo que recibe el comprador por correo, con código de seguridad,
+fecha de firma y QR— para imprimirlo o guardarlo en tu ERP. Es el gemelo de
+`ecf_documento_xml` (que devuelve el XML firmado): misma sesión, mismo token.
+
+```
+POST /ecf_documento_pdf
+Content-Type: application/json
+Authorization: Bearer <token>
+
+{ "request": "ecf_documento_pdf", "data": { "encf": "E310000000003" } }
+```
+
+En vez de `encf` puede ir `control` (el que devuelven `envia_ecf` y
+`consulta_estado`). `empresa_id` es opcional (por omisión, la de la sesión).
+
+```json
+{
+  "ok": true,
+  "message": "",
+  "data": {
+    "pdf_b64": "JVBERi0xLjQKJeLjz9MK...",
+    "nombre": "101002026E310000000003.pdf",
+    "encf": "E310000000003",
+    "control": "97a52f84-8267-490d-8525-6cd9d7015a40",
+    "tipo": "31",
+    "estado": "Aceptado"
+  }
+}
+```
+
+`pdf_b64` es el archivo en base64: decodificalo y guardalo con `nombre`. Si el
+comprobante no está aceptado responde `ok:false` con
+`err.ecf_documento_pdf.no_aceptado` (y `data.estado` dice en qué estado está);
+otros códigos: `control_requerido`, `no_existe`, `sin_pdf`.
+
 ---
 
 ## Paso 4 — e-CF que te mandan tus suplidores

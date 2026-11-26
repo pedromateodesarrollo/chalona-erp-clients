@@ -129,6 +129,8 @@ Ver `chalona-ecf/dart-driver/README.md` para ejemplos por cada tipo (con/sin ITB
 | `clearToken()`                          | Limpia token (para forzar re-login).                     |
 | `close()`                               | Cierra HTTP client.                                       |
 
+> **PDF de un comprobante aceptado:** el cliente no trae método propio; con el mismo token llamá `POST ecf_documento_pdf` con `{"encf": "E31…"}` (o `control`) y decodificá `data.pdf_b64`. Ver [protocolo-http.md — Bajar el PDF](protocolo-http.md#bajar-el-pdf-representación-impresa).
+
 ## Manejo de errores
 
 ```dart

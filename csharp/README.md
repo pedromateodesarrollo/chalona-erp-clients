@@ -34,6 +34,8 @@ var result = await client.EnviaEcfAsync("114001607", "testecf", jsonPayload);
 var estados = await client.ConsultaEstadoAsync(new[] { "E310000000001", "E310000000002" });
 ```
 
+> **PDF de un comprobante aceptado:** el cliente no trae método propio; con el mismo token llamá `POST ecf_documento_pdf` con `{"encf": "E31…"}` (o `control`) y decodificá `data.pdf_b64`. Ver [protocolo-http.md — Bajar el PDF](../docs/protocolo-http.md#bajar-el-pdf-representación-impresa).
+
 ### Con clases por tipo de comprobante
 
 ```csharp
