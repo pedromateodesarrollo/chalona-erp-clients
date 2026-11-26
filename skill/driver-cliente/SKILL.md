@@ -25,6 +25,7 @@ Presentar este resumen exacto (el integrador puede no conocer el sistema):
   - Librería en el lenguaje del integrador (Dart, C#, TypeScript, Python, Fox).
   - Hace HTTP contra `https://ecf-service.vicortiz.com`.
   - Métodos públicos: `login`, `enviaEcfDesde(documento, portal)`, `consultaEstado(...)`, `descargaXmls(...)`.
+  - El PDF de un comprobante aceptado no tiene método: se llama `POST ecf_documento_pdf` (`encf` o `control`) con el mismo token y se decodifica `data.pdf_b64` (en Fox, `chalonaConsultaApi`). Ver `docs/protocolo-http.md`.
   - Es delgado: NO contiene reglas de DGII; solo HTTP + trampolín al motor.
 - **Motor** (lo escribe Chalona):
   - Decide qué request HTTP hacer, arma payload DGII, valida, parsea respuesta.
