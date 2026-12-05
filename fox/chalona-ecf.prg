@@ -241,13 +241,24 @@ Function _ChalonaEcfFactorStripLinea
   If tnIprecio = 1 And lnNoAplicaI = 1
     Return 1.18
   Endif
-  Local lnTasaL, llExenta
+  Local lnTasaL, llExenta, lnBrutoO, lnDescO
   lnTasaL = Iif(Type("itbis_tasa") # "U", _ChalonaEcfNzNum(itbis_tasa), 0)
   Do Case
   Case lnTasaL > 0
     llExenta = .F.
   Case tlDetTieneItbis
     llExenta = (_ChalonaEcfNzNum(itbis) = 0)
+    * Obsequio: renglon GRAVADO con 100% de descuento. El ITBIS queda en 0 pero el
+    * descuento del ERP es la base sin ITBIS (bruto/1.18): no es exento, se desglosa
+    * y el renglon queda en 0 (TMO COMPUTER E310000000324, Ronald 2-dic). Un exento
+    * real con 100% trae descuento = precio y sigue exento.
+    If llExenta And tnIprecio = 1 And tnItbis1 > 0 And Type("descuento") # "U"
+      lnBrutoO = _ChalonaEcfNzNum(precio) * _ChalonaEcfNzNum(cantidad)
+      lnDescO = _ChalonaEcfNzNum(descuento)
+      If lnBrutoO > 0 And lnDescO > 0 And Abs(Round(lnBrutoO / 1.18, 2) - lnDescO) <= 0.05
+        llExenta = .F.
+      Endif
+    Endif
   Otherwise
     llExenta = (tnItbisCab = 0)
   Endcase
